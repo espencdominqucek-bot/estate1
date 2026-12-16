@@ -11,7 +11,9 @@ from __future__ import annotations
 
 import csv
 import json
+import os
 import re
+import subprocess
 import time
 import urllib.error
 import urllib.parse
@@ -468,6 +470,101 @@ def parse_overpass(data: dict, region: str = "spain", country: str = "ES") -> li
             notes=["osm"], country=country,
         ))
     return contacts
+
+
+def discover_postgis(service: str = "geofabrik", region: str = "valencia",
+                     enrich: bool = False, delay: float = 3.0,
+                     max_sites: int = 200, fetcher=None) -> tuple[list[RealtorContact], list[str]]:
+    """Искать контакты локально в стандартных таблицах osm2pgsql/PostGIS."""
+    from .countries import COUNTRIES
+
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+", service):
+        raise ValueError("Имя PostgreSQL service может содержать только буквы, цифры, '.', '_' и '-'")
+
+    query = """
+        SELECT json_build_object(
+            'type', osm_type,
+            'id', osm_id,
+            'tags', hstore_to_json(tags)
+        )::text
+        FROM (
+            SELECT 'node'::text AS osm_type, osm_id, tags
+            FROM planet_osm_point
+            UNION ALL
+            SELECT CASE WHEN osm_id < 0 THEN 'relation' ELSE 'way' END,
+                   abs(osm_id), tags
+            FROM planet_osm_polygon
+        ) AS features
+        WHERE ((tags ? 'office' AND tags->'office' = 'estate_agent')
+            OR (tags ? 'shop' AND tags->'shop' = 'estate_agent'))
+          AND tags ?| ARRAY['phone', 'contact:phone', 'mobile', 'contact:mobile',
+                            'website', 'contact:website']
+        ORDER BY osm_type, osm_id
+    """
+    try:
+        result = subprocess.run(
+            ["psql", "-X", "-A", "-t", "-q", "--set=ON_ERROR_STOP=1", "-c", query],
+            check=False, capture_output=True, text=True, timeout=300,
+            env={**os.environ, "PGSERVICE": service},
+        )
+    except FileNotFoundError as exc:
+        raise RuntimeError("Не найден psql. Установите PostgreSQL client и настройте ~/.pg_service.conf.") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError("Локальный запрос PostGIS не завершился за 5 минут.") from exc
+    if result.returncode:
+        detail = result.stderr.strip() or f"psql завершился с кодом {result.returncode}"
+        raise RuntimeError(f"Ошибка чтения PostGIS service '{service}': {detail}")
+
+    elements = []
+    for line in result.stdout.splitlines():
+        if not line.strip():
+            continue
+        try:
+            elements.append(json.loads(line))
+        except json.JSONDecodeError as exc:
+            raise RuntimeError("psql вернул некорректный JSON; проверьте настройки базы osm2pgsql.") from exc
+
+    country = region.upper() if region.upper() in COUNTRIES else "ES"
+    parse_region = "spain" if region.upper() == "ES" else region
+    contacts = parse_overpass({"elements": elements}, parse_region, country)
+    if country == "ES" and region.casefold() == "valencia":
+        for contact in contacts:
+            contact.region_match = region_matches("valencia", contact.name, contact.address, postcode=contact.postcode)
+        contacts = [contact for contact in contacts if contact.region_match]
+
+    errors: list[str] = []
+    if enrich:
+        robots: dict[str, urllib.robotparser.RobotFileParser] = {}
+        todo = [c for c in contacts if not c.phones and c.website.startswith(("http://", "https://"))][:max_sites]
+        for index, contact in enumerate(todo):
+            if not _robots_allows(contact.website, robots):
+                errors.append(f"{contact.website}: запрещено robots.txt — пропущено")
+                continue
+            if index:
+                time.sleep(max(delay, 1.0))
+            try:
+                found = extract_contacts((fetcher or fetch_html)(contact.website), contact.website, parse_region, country)
+            except (urllib.error.URLError, TimeoutError, OSError) as exc:
+                errors.append(f"{contact.website}: {exc}")
+                continue
+            for item in found:
+                for phone in item.phones:
+                    if phone not in contact.phones:
+                        contact.phones.append(phone)
+                contact.email = contact.email or item.email
+            if contact.phones:
+                contact.notes.append("phone-from-website")
+
+    seen: set[str] = set()
+    unique: list[RealtorContact] = []
+    for contact in contacts:
+        fresh = [phone for phone in contact.phones if phone not in seen]
+        if contact.phones and not fresh:
+            continue
+        seen.update(fresh)
+        contact.phones = fresh
+        unique.append(contact)
+    return [contact for contact in unique if contact.phones], errors
 
 
 def discover(region: str = "valencia", enrich: bool = False, delay: float = 3.0,

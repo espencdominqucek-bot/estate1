@@ -56,6 +56,52 @@ def test_overpass_parse_and_query():
     assert "estate_agent" in build_overpass_query("valencia")
 
 
+def test_postgis_discovery_queries_local_osm_tables_and_filters_region(monkeypatch):
+    import json
+    from types import SimpleNamespace
+    from realestate_agent.realtors import discover_postgis
+
+    rows = [
+        {"type": "node", "id": 11, "tags": {
+            "name": "Inmobiliaria Turia", "office": "estate_agent", "phone": "+34 963 12 34 56",
+            "addr:postcode": "46002", "addr:city": "València",
+        }},
+        {"type": "way", "id": 22, "tags": {
+            "name": "Madrid Realty", "shop": "estate_agent", "phone": "+34 912 34 56 78",
+            "addr:postcode": "28013", "addr:city": "Madrid",
+        }},
+    ]
+    calls = {}
+
+    def fake_run(command, **kwargs):
+        calls["command"] = command
+        calls["kwargs"] = kwargs
+        return SimpleNamespace(returncode=0, stdout="\n".join(map(json.dumps, rows)), stderr="")
+
+    monkeypatch.setattr("realestate_agent.realtors.subprocess.run", fake_run)
+    contacts, errors = discover_postgis("geofabrik", "valencia")
+
+    assert not errors
+    assert [contact.name for contact in contacts] == ["Inmobiliaria Turia"]
+    assert contacts[0].phones == ["+34963123456"]
+    assert contacts[0].source_url.endswith("/node/11")
+    assert calls["kwargs"]["env"]["PGSERVICE"] == "geofabrik"
+    assert "planet_osm_point" in calls["command"][calls["command"].index("-c") + 1]
+
+
+def test_postgis_discovery_surfaces_database_errors(monkeypatch):
+    from types import SimpleNamespace
+    import pytest
+    from realestate_agent.realtors import discover_postgis
+
+    monkeypatch.setattr(
+        "realestate_agent.realtors.subprocess.run",
+        lambda *args, **kwargs: SimpleNamespace(returncode=2, stdout="", stderr="database unavailable"),
+    )
+    with pytest.raises(RuntimeError, match="database unavailable"):
+        discover_postgis("geofabrik")
+
+
 def test_places_parse():
     from realestate_agent.realtors import parse_places
     data = {"places": [

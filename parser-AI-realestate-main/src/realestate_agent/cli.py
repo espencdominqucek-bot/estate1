@@ -9,7 +9,7 @@ from .discovery import rank_candidates
 from .models import GroupCandidate
 from .countries import resolve_countries
 from .outreach import DEFAULT_TEMPLATE, append_phones, confirm_sent, write_phones, check_message, invalid_phones, load_contacts, load_phone_list, prepare, render_html
-from .realtors import REGIONS, collect, collect_local, discover, check_sites, export, filter_mobile, google_places, google_places_cities, interleave, load_db_contacts, osm_cities, save_new
+from .realtors import REGIONS, collect, collect_local, discover, discover_postgis, check_sites, export, filter_mobile, google_places, google_places_cities, interleave, load_db_contacts, osm_cities, save_new
 
 
 def main() -> None:
@@ -39,6 +39,7 @@ def main() -> None:
     realtors.add_argument("--new-only", action="store_true", help="С --db: выводить только новые контакты")
     realtors.add_argument("--js", action="store_true", help="Открывать сайты агентств в headless-браузере (Playwright) для страниц с JavaScript")
     realtors.add_argument("--enrich", action="store_true", help="С --discover: дозаполнить телефоны с сайтов агентств")
+    realtors.add_argument("--postgis-service", help="С --discover: искать в локальной базе osm2pgsql через PostgreSQL service вместо Overpass")
     realtors.add_argument("--urls", nargs="*", default=[], help="Страницы агентств (http/https)")
     realtors.add_argument("--urls-file", type=Path, help="Файл со ссылками, по одной на строку")
     realtors.add_argument("--html", nargs="*", type=Path, default=[], help="Локальные сохранённые HTML-файлы")
@@ -126,6 +127,8 @@ def main() -> None:
         print(f"{'[dry-run] ' if args.dry_run else ''}Готово: {len(items)} ссылок -> {args.out}. Пропущено: opt-out {skipped['optout']}, "
               f"уже были {skipped['history']}, городские {skipped['landline']}, США {skipped['us']}")
     elif args.command == "realtors":
+        if args.postgis_service and not args.discover:
+            parser.error("--postgis-service требует --discover")
         urls = list(args.urls)
         if args.urls_file:
             urls += [ln.strip() for ln in args.urls_file.read_text(encoding="utf-8").splitlines()
@@ -148,7 +151,14 @@ def main() -> None:
             found, disc_errors = [], []
             if args.discover:
                 for region in (countries or [args.region]):
-                    part, part_errors = discover(region, args.enrich, args.delay, fetcher=fetcher)
+                    if args.postgis_service:
+                        try:
+                            part, part_errors = discover_postgis(
+                                args.postgis_service, region, args.enrich, args.delay, fetcher=fetcher)
+                        except (RuntimeError, ValueError) as exc:
+                            parser.error(str(exc))
+                    else:
+                        part, part_errors = discover(region, args.enrich, args.delay, fetcher=fetcher)
                     found += part
                     disc_errors += part_errors
         if args.discover:

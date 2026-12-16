@@ -67,6 +67,36 @@ python -m realestate_agent.cli realtors --html pages/*.html --region valencia --
 
 **Правовое замечание.** Собирайте только деловые контакты организаций. Для холодных звонков и рассылок в Испании действуют LSSI-CE, LOPDGDD/GDPR и список исключений Lista Robinson; для массовой рассылки нужно законное основание. Это не юридическая консультация.
 
+### Локальный поиск OSM через PostGIS (без Overpass)
+
+Для повторных поисков можно импортировать PBF-регион Geofabrik один раз и искать агентства в локальной базе. Нужны PostgreSQL с PostGIS, `osm2pgsql`, `psql` и загруженный PBF-файл. Установите сервис подключения libpq в `~/.pg_service.conf`:
+
+```ini
+[geofabrik]
+host=localhost
+port=5432
+dbname=osm
+user=osm
+```
+
+Пароль при необходимости задайте через `~/.pgpass` (права файла `0600`), а не в команде. Создайте расширение и импортируйте, например, испанский дамп:
+
+```bash
+psql "service=geofabrik" -c 'CREATE EXTENSION IF NOT EXISTS postgis; CREATE EXTENSION IF NOT EXISTS hstore;'
+osm2pgsql --create --slim --hstore-all --database='service=geofabrik' spain-latest.osm.pbf
+psql "service=geofabrik" -c 'CREATE INDEX IF NOT EXISTS planet_osm_point_tags_gin ON planet_osm_point USING GIN (tags)'
+psql "service=geofabrik" -c 'CREATE INDEX IF NOT EXISTS planet_osm_polygon_tags_gin ON planet_osm_polygon USING GIN (tags)'
+```
+
+Затем выполняйте локальный поиск вместо обращения к Overpass:
+
+```bash
+PYTHONPATH=src python -m realestate_agent.cli realtors --discover \
+  --postgis-service geofabrik --region valencia --out realtors.csv
+```
+
+Для базы с дампом другой страны укажите её код, например `--country DE`. Повторный запуск `osm2pgsql --create` требует пустых импортируемых таблиц; для обновления данных используйте актуальную схему обновления osm2pgsql или переимпортируйте дамп. Публичные данные OSM распространяются по ODbL: сохраняйте требуемую атрибуцию OpenStreetMap при публикации результатов.
+
 ## Ручная рассылка (wa.me, opt-out, проверка текста)
 
 Команда `outreach` ничего не отправляет сама: она готовит HTML-страницу со ссылками `wa.me`, а каждое сообщение вы открываете и отправляете вручную.

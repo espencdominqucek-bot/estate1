@@ -102,15 +102,77 @@ def test_postgis_discovery_surfaces_database_errors(monkeypatch):
         discover_postgis("geofabrik")
 
 
+def test_postgis_cities_reads_local_osm_points(monkeypatch):
+    import json
+    from types import SimpleNamespace
+    from realestate_agent.realtors import postgis_cities
+
+    calls = {}
+    row = {"type": "node", "id": 101, "lat": 42.4415, "lon": 19.2621,
+           "tags": {"name": "Podgorica", "place": "city", "population": "150799"}}
+
+    def fake_run(command, **kwargs):
+        calls.update(command=command, kwargs=kwargs)
+        return SimpleNamespace(returncode=0, stdout=json.dumps(row), stderr="")
+
+    monkeypatch.setattr("realestate_agent.realtors.subprocess.run", fake_run)
+    cities, errors = postgis_cities("geofabrik", "ME", 10000, 25)
+
+    assert not errors
+    assert [(city.name, city.country, city.population) for city in cities] == [("Podgorica", "ME", 150799)]
+    assert calls["kwargs"]["env"]["PGSERVICE"] == "geofabrik"
+    assert "planet_osm_point" in calls["command"][calls["command"].index("-c") + 1]
+
+
+def test_website_enrichment_adds_only_published_valid_phones(monkeypatch):
+    from realestate_agent.realtors import RealtorContact, enrich_website_contacts
+
+    monkeypatch.setattr("realestate_agent.realtors._robots_allows", lambda url, cache: True)
+    contact = RealtorContact("Montenegro Estate", [], "google", website="https://estate.example", country="ME")
+    pages = {
+        "https://estate.example": '<html><a href="/contact">Contact</a></html>',
+        "https://estate.example/contact": '<html><head><title>Montenegro Estate</title></head><body>Call us: +382 67 123 456</body></html>',
+    }
+
+    found, errors = enrich_website_contacts([contact], delay=0, fetcher=pages.__getitem__)
+
+    assert not errors
+    assert found == [contact]
+    assert contact.phones == ["+38267123456"]
+    assert "phone-from-website" in contact.notes
+
+
+def test_google_places_cities_keeps_website_only_contacts(monkeypatch):
+    import json
+    from io import BytesIO
+    from realestate_agent.realtors import City, google_places_cities
+
+    response = BytesIO(json.dumps({"places": [{
+        "id": "place-1", "displayName": {"text": "Estate ME"},
+        "formattedAddress": "Podgorica, Montenegro", "websiteUri": "https://estate.example",
+    }]}).encode())
+    monkeypatch.setattr("realestate_agent.realtors.urllib.request.urlopen", lambda *args, **kwargs: response)
+    monkeypatch.setattr("realestate_agent.realtors.time.sleep", lambda _: None)
+
+    contacts, errors, used = google_places_cities(
+        [City("Podgorica", 42.44, 19.26, 150799, "ME")], "test-key", max_queries=1)
+
+    assert not errors and used == 1
+    assert len(contacts) == 1 and contacts[0].name == "Estate ME"
+    assert not contacts[0].phones and contacts[0].website == "https://estate.example"
+
+
 def test_places_parse():
     from realestate_agent.realtors import parse_places
     data = {"places": [
         {"id": "X1", "displayName": {"text": "Inmobiliaria Turia"}, "formattedAddress": "C/ Xàtiva 5, 46002 València, España",
          "internationalPhoneNumber": "+34 963 12 34 56", "nationalPhoneNumber": "963 12 34 56", "websiteUri": "https://turia.example"},
         {"id": "X2", "displayName": {"text": "Sin tel"}},
+        {"id": "X3", "displayName": {"text": "Website only"}, "websiteUri": "https://agent.example"},
     ]}
-    (c,) = parse_places(data, "valencia")
+    (c,) = [contact for contact in parse_places(data, "valencia") if contact.phones]
     assert c.phones == ["+34963123456"] and c.postcode == "46002" and c.region_match
+    assert any(contact.name == "Website only" and not contact.phones for contact in parse_places(data, "valencia"))
 
 
 def test_maps_build_contact():

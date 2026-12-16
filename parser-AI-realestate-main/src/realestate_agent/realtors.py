@@ -172,6 +172,7 @@ class _PageParser(HTMLParser):
         self.title = ""
         self.tel_links: list[str] = []
         self.mail_links: list[str] = []
+        self.links: list[str] = []
         self.jsonld: list[str] = []
         self.text_parts: list[str] = []
         self._in_title = False
@@ -190,6 +191,8 @@ class _PageParser(HTMLParser):
                 self._skip += 1
         elif tag == "a":
             href = (attrs_d.get("href") or "").strip()
+            if href and not href.lower().startswith(("tel:", "mailto:", "javascript:", "#")):
+                self.links.append(href)
             if href.lower().startswith("tel:"):
                 self.tel_links.append(href[4:])
             elif href.lower().startswith("mailto:"):
@@ -534,26 +537,7 @@ def discover_postgis(service: str = "geofabrik", region: str = "valencia",
 
     errors: list[str] = []
     if enrich:
-        robots: dict[str, urllib.robotparser.RobotFileParser] = {}
-        todo = [c for c in contacts if not c.phones and c.website.startswith(("http://", "https://"))][:max_sites]
-        for index, contact in enumerate(todo):
-            if not _robots_allows(contact.website, robots):
-                errors.append(f"{contact.website}: запрещено robots.txt — пропущено")
-                continue
-            if index:
-                time.sleep(max(delay, 1.0))
-            try:
-                found = extract_contacts((fetcher or fetch_html)(contact.website), contact.website, parse_region, country)
-            except (urllib.error.URLError, TimeoutError, OSError) as exc:
-                errors.append(f"{contact.website}: {exc}")
-                continue
-            for item in found:
-                for phone in item.phones:
-                    if phone not in contact.phones:
-                        contact.phones.append(phone)
-                contact.email = contact.email or item.email
-            if contact.phones:
-                contact.notes.append("phone-from-website")
+        contacts, errors = enrich_website_contacts(contacts, delay, max_sites, fetcher=fetcher)
 
     seen: set[str] = set()
     unique: list[RealtorContact] = []
@@ -565,6 +549,106 @@ def discover_postgis(service: str = "geofabrik", region: str = "valencia",
         contact.phones = fresh
         unique.append(contact)
     return [contact for contact in unique if contact.phones], errors
+
+
+def postgis_cities(service: str, country: str, min_population: int = 50000,
+                   limit: int = 200) -> tuple[list["City"], list[str]]:
+    """Получить города из локальных planet_osm_point таблиц osm2pgsql."""
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+", service):
+        raise ValueError("Имя PostgreSQL service может содержать только буквы, цифры, '.', '_' и '-'")
+    if min_population < 0 or limit < 1:
+        raise ValueError("Порог населения должен быть неотрицательным, а лимит городов — больше нуля")
+    query = """
+        SELECT json_build_object(
+            'type', 'node',
+            'id', osm_id,
+            'lat', ST_Y(ST_Transform(way, 4326)),
+            'lon', ST_X(ST_Transform(way, 4326)),
+            'tags', hstore_to_json(tags)
+        )::text
+        FROM planet_osm_point
+        WHERE tags->'place' IN ('city', 'town')
+          AND tags ? 'population'
+          AND tags->'population' ~ '^[0-9]+$'
+          AND (tags->'population')::bigint >= %d
+        ORDER BY (tags->'population')::bigint DESC
+        LIMIT %d
+    """ % (min_population, limit)
+    try:
+        result = subprocess.run(
+            ["psql", "-X", "-A", "-t", "-q", "--set=ON_ERROR_STOP=1", "-c", query],
+            check=False, capture_output=True, text=True, timeout=300,
+            env={**os.environ, "PGSERVICE": service},
+        )
+    except FileNotFoundError as exc:
+        raise RuntimeError("Не найден psql. Установите PostgreSQL client и настройте ~/.pg_service.conf.") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError("Поиск городов в PostGIS не завершился за 5 минут.") from exc
+    if result.returncode:
+        detail = result.stderr.strip() or f"psql завершился с кодом {result.returncode}"
+        raise RuntimeError(f"Ошибка чтения городов из PostGIS service '{service}': {detail}")
+    elements = []
+    for line in result.stdout.splitlines():
+        if not line.strip():
+            continue
+        try:
+            elements.append(json.loads(line))
+        except json.JSONDecodeError as exc:
+            raise RuntimeError("psql вернул некорректный JSON при чтении городов.") from exc
+    return parse_osm_cities({"elements": elements}, country, min_population, limit), []
+
+
+def enrich_website_contacts(contacts: list[RealtorContact], delay: float = 1.0,
+                            max_sites: int = 200, max_pages_per_site: int = 3,
+                            fetcher=None) -> tuple[list[RealtorContact], list[str]]:
+    """Дозаполнить телефоны с сайта и его контактных страниц, соблюдая robots.txt."""
+    errors: list[str] = []
+    robots: dict[str, urllib.robotparser.RobotFileParser] = {}
+    todo = [contact for contact in contacts
+            if not contact.phones and contact.website.startswith(("http://", "https://"))][:max_sites]
+    for index, contact in enumerate(todo):
+        country = contact.country or "ES"
+        website_host = (urlparse(contact.website).hostname or "").casefold()
+        queue = [contact.website]
+        visited: set[str] = set()
+        while queue and len(visited) < max_pages_per_site and not contact.phones:
+            page_url = queue.pop(0)
+            if page_url in visited:
+                continue
+            visited.add(page_url)
+            if not _robots_allows(page_url, robots):
+                errors.append(f"{page_url}: запрещено robots.txt — пропущено")
+                continue
+            if index or len(visited) > 1:
+                time.sleep(max(delay, 1.0))
+            try:
+                html = (fetcher or fetch_html)(page_url)
+            except (urllib.error.URLError, TimeoutError, OSError) as exc:
+                errors.append(f"{page_url}: {exc}")
+                continue
+            for item in extract_contacts(html, page_url, "spain", country):
+                for phone in item.phones:
+                    if phone not in contact.phones:
+                        contact.phones.append(phone)
+                contact.email = contact.email or item.email
+            if contact.phones:
+                break
+            parser = _PageParser()
+            parser.feed(html)
+            contact_links = []
+            for link in parser.links:
+                absolute = urllib.parse.urljoin(page_url, link)
+                parsed = urlparse(absolute)
+                path = parsed.path.casefold()
+                if (parsed.scheme in {"http", "https"} and parsed.hostname
+                        and parsed.hostname.casefold() == website_host
+                        and re.search(r"(contact|kontakt|about|team|staff|agency|office|impressum)", path)
+                        and absolute not in visited and absolute not in queue):
+                    contact_links.append(absolute)
+            queue.extend(contact_links[:max_pages_per_site - len(visited)])
+        if contact.phones:
+            contact.notes.append("phone-from-website")
+    return [contact for contact in contacts if contact.phones], errors
 
 
 def discover(region: str = "valencia", enrich: bool = False, delay: float = 3.0,
@@ -583,26 +667,8 @@ def discover(region: str = "valencia", enrich: bool = False, delay: float = 3.0,
     contacts = parse_overpass(data, region, country)
 
     if enrich:
-        robots: dict[str, urllib.robotparser.RobotFileParser] = {}
-        todo = [c for c in contacts if not c.phones and c.website.startswith(("http://", "https://"))][:max_sites]
-        for index, contact in enumerate(todo):
-            if not _robots_allows(contact.website, robots):
-                errors.append(f"{contact.website}: запрещено robots.txt — пропущено")
-                continue
-            if index:
-                time.sleep(max(delay, 1.0))
-            try:
-                found = extract_contacts((fetcher or fetch_html)(contact.website), contact.website, "spain", country)
-            except (urllib.error.URLError, TimeoutError, OSError) as exc:
-                errors.append(f"{contact.website}: {exc}")
-                continue
-            for item in found:
-                for phone in item.phones:
-                    if phone not in contact.phones:
-                        contact.phones.append(phone)
-                contact.email = contact.email or item.email
-            if contact.phones:
-                contact.notes.append("phone-from-website")
+        contacts, site_errors = enrich_website_contacts(contacts, delay, max_sites, fetcher=fetcher)
+        errors.extend(site_errors)
 
     seen: set[str] = set()
     unique: list[RealtorContact] = []
@@ -641,12 +707,13 @@ def parse_places(data: dict, region: str = "spain", country: str = "ES") -> list
         address = place.get("formattedAddress", "")
         match = _POSTCODE_RE.search(address)
         postcode = match.group(1) if match else ""
-        if not name or not phones:
+        website = place.get("websiteUri", "")
+        if not name or not (phones or website):
             continue
         contacts.append(RealtorContact(
             name=name, phones=phones[:1] if len(phones) > 1 and phones[0] == phones[-1] else phones,
             source_url=f"https://www.google.com/maps/place/?q=place_id:{place.get('id', '')}",
-            address=address, postcode=postcode, website=place.get("websiteUri", ""),
+            address=address, postcode=postcode, website=website,
             region_match=region_matches(region, address, postcode=postcode) if country == "ES" else True,
             notes=["google-places"], country=country,
         ))
@@ -660,6 +727,7 @@ def google_places(region: str, api_key: str, cities: list[str] | None = None,
     errors: list[str] = []
     found: list[RealtorContact] = []
     seen_phones: set[str] = set()
+    seen_places: set[str] = set()
     for city in cities or CITIES.get(region.casefold(), []):
         token = ""
         for _page in range(3):
@@ -683,10 +751,15 @@ def google_places(region: str, api_key: str, cities: list[str] | None = None,
             for contact in parse_places(data, region):
                 if region.casefold() == "valencia" and not contact.region_match:
                     continue
+                if contact.source_url in seen_places:
+                    continue
+                seen_places.add(contact.source_url)
                 fresh = [p for p in contact.phones if p not in seen_phones]
                 if fresh:
                     seen_phones.update(fresh)
                     contact.phones = fresh
+                    found.append(contact)
+                elif not contact.phones and contact.website:
                     found.append(contact)
             token = data.get("nextPageToken", "")
             time.sleep(delay)
@@ -817,6 +890,7 @@ def google_places_cities(cities: list[City], api_key: str, max_queries: int = 50
     errors: list[str] = []
     found: list[RealtorContact] = []
     seen_phones: set[str] = set()
+    seen_places: set[str] = set()
     used = 0
     for city in cities:
         if used >= max_queries:
@@ -850,10 +924,15 @@ def google_places_cities(cities: list[City], api_key: str, max_queries: int = 50
                 errors.append(f"Google Places ({city.name}, {city.country}): {exc}")
                 break
             for contact in parse_places(data, "spain", city.country):
+                if contact.source_url in seen_places:
+                    continue
+                seen_places.add(contact.source_url)
                 fresh = [p for p in contact.phones if p not in seen_phones]
                 if fresh:
                     seen_phones.update(fresh)
                     contact.phones = fresh
+                    found.append(contact)
+                elif not contact.phones and contact.website:
                     found.append(contact)
             token = data.get("nextPageToken", "")
             time.sleep(delay)

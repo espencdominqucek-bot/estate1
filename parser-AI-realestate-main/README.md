@@ -97,6 +97,17 @@ PYTHONPATH=src python -m realestate_agent.cli realtors --discover \
 
 Для дампа Черногории укажите `--country ME`; поддерживается и поиск через `--discover --postgis-service geofabrik --country ME`. Для базы с дампом другой страны используйте её код, например `--country DE`. Повторный запуск `osm2pgsql --create` требует пустых импортируемых таблиц; для обновления данных используйте актуальную схему обновления osm2pgsql или переимпортируйте дамп. Публичные данные OSM распространяются по ODbL: сохраняйте требуемую атрибуцию OpenStreetMap при публикации результатов.
 
+Чтобы дополнить локальный список результатами Google Places и проверять сайты без номера:
+
+```bash
+export GOOGLE_PLACES_API_KEY=...  # Places API (New) и billing должны быть включены
+PYTHONPATH=src python -m realestate_agent.cli realtors --google --country ME \
+  --postgis-service geofabrik --min-population 1000 --max-cities 50 \
+  --max-queries 10 --pages 1 --enrich --out montenegro-places.csv
+```
+
+Для Google используются города из локального PBF, поэтому Overpass не нужен. Каждый запрос Places тарифицируется согласно условиям и тарифам Google; начинайте с малого `--max-queries` и увеличивайте его осознанно. `--enrich` проверяет только сайты из Places без найденного номера, до трёх страниц сайта (главная и ссылки Contact/Kontakt/About/Team), с проверкой `robots.txt` и паузами. Если у места нет публичного сайта/телефона или сайт запрещает обход, контакт пропускается. Не обходите CAPTCHA, robots.txt или ограничения Google; проверьте актуальные условия использования Places и сроки хранения его данных.
+
 ## Ручная рассылка (wa.me, opt-out, проверка текста)
 
 Команда `outreach` ничего не отправляет сама: она готовит HTML-страницу со ссылками `wa.me`, а каждое сообщение вы открываете и отправляете вручную.

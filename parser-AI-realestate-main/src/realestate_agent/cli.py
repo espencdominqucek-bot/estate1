@@ -9,7 +9,7 @@ from .discovery import rank_candidates
 from .models import GroupCandidate
 from .countries import resolve_countries
 from .outreach import DEFAULT_TEMPLATE, append_phones, confirm_sent, write_phones, check_message, invalid_phones, load_contacts, load_phone_list, prepare, render_html
-from .realtors import REGIONS, collect, collect_local, discover, discover_postgis, check_sites, export, filter_mobile, google_places, google_places_cities, interleave, load_db_contacts, osm_cities, save_new
+from .realtors import REGIONS, collect, collect_local, discover, discover_postgis, enrich_website_contacts, check_sites, export, filter_mobile, google_places, google_places_cities, interleave, load_db_contacts, osm_cities, postgis_cities, save_new
 
 
 def main() -> None:
@@ -127,8 +127,8 @@ def main() -> None:
         print(f"{'[dry-run] ' if args.dry_run else ''}Готово: {len(items)} ссылок -> {args.out}. Пропущено: opt-out {skipped['optout']}, "
               f"уже были {skipped['history']}, городские {skipped['landline']}, США {skipped['us']}")
     elif args.command == "realtors":
-        if args.postgis_service and not args.discover:
-            parser.error("--postgis-service требует --discover")
+        if args.postgis_service and not (args.discover or args.google):
+            parser.error("--postgis-service требует --discover или --google")
         urls = list(args.urls)
         if args.urls_file:
             urls += [ln.strip() for ln in args.urls_file.read_text(encoding="utf-8").splitlines()
@@ -173,7 +173,14 @@ def main() -> None:
                 for index, code in enumerate(countries):
                     if index:
                         time.sleep(2)
-                    cities, city_errors = osm_cities(code, args.min_population, args.max_cities)
+                    if args.postgis_service:
+                        try:
+                            cities, city_errors = postgis_cities(
+                                args.postgis_service, code, args.min_population, args.max_cities)
+                        except (RuntimeError, ValueError) as exc:
+                            parser.error(str(exc))
+                    else:
+                        cities, city_errors = osm_cities(code, args.min_population, args.max_cities)
                     g_errors += city_errors
                     per_country[code] = cities
                 all_cities = interleave(per_country)
@@ -186,6 +193,11 @@ def main() -> None:
                 print(f"Использовано запросов Google: {used}")
             else:
                 found, g_errors = google_places(args.region, key)
+            if args.enrich:
+                found, site_errors = enrich_website_contacts(found, args.delay)
+                g_errors += site_errors
+            else:
+                found = [contact for contact in found if contact.phones]
             seen = {p for c in contacts for p in c.phones}
             for c in found:
                 c.phones = [p for p in c.phones if p not in seen]

@@ -1,0 +1,58 @@
+name: weekly-realtors
+
+# Раз в неделю собирает новые контакты агентств, проверяет сайты и отдаёт файлы артефактом.
+# Секрет GOOGLE_PLACES_API_KEY — в Settings → Secrets and variables → Actions (без него работает только OSM).
+# Переменные репозитория (необязательно): REALTOR_COUNTRIES (по умолчанию ES), REALTOR_MAX_QUERIES (по умолчанию 300).
+on:
+  schedule:
+    - cron: "0 6 * * 1"   # понедельник, 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: parser-AI-realestate-main
+    env:
+      PYTHONPATH: src
+      GOOGLE_PLACES_API_KEY: ${{ secrets.GOOGLE_PLACES_API_KEY }}
+      COUNTRIES: ${{ vars.REALTOR_COUNTRIES || 'ES' }}
+      MAX_QUERIES: ${{ vars.REALTOR_MAX_QUERIES || '300' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install openpyxl
+
+      # База хранится в кэше между запусками: так «новые» контакты считаются от прошлой недели.
+      - uses: actions/cache@v4
+        with:
+          path: parser-AI-realestate-main/realtors.db
+          key: realtors-db-${{ github.run_id }}
+          restore-keys: realtors-db-
+
+      - name: Сбор (OpenStreetMap + Google Places)
+        run: |
+          ARGS="--discover --country $COUNTRIES --db realtors.db --new-only --out new_realtors.xlsx"
+          if [ -n "$GOOGLE_PLACES_API_KEY" ]; then ARGS="$ARGS --google --max-queries $MAX_QUERIES"; fi
+          python -m realestate_agent.cli realtors $ARGS
+
+      - name: Проверка сайтов (живы ли)
+        run: python -m realestate_agent.cli check-sites --db realtors.db --max-sites 500
+
+      - name: Полная выгрузка без мёртвых сайтов
+        run: python -m realestate_agent.cli export-db --db realtors.db --alive-only --out all_realtors.xlsx
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: realtors-${{ github.run_number }}
+          path: |
+            parser-AI-realestate-main/new_realtors.xlsx
+            parser-AI-realestate-main/all_realtors.xlsx
+          retention-days: 30

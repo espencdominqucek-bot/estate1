@@ -1,0 +1,345 @@
+[
+  {
+    "name": "New York",
+    "country_code": "US",
+    "state_code": "NY",
+    "admin1": "NY",
+    "population": 8800000
+  },
+  {
+    "name": "Los Angeles",
+    "country_code": "US",
+    "state_code": "CA",
+    "admin1": "CA",
+    "population": 3900000
+  },
+  {
+    "name": "Chicago",
+    "country_code": "US",
+    "state_code": "IL",
+    "admin1": "IL",
+    "population": 2700000
+  },
+  {
+    "name": "Houston",
+    "country_code": "US",
+    "state_code": "TX",
+    "admin1": "TX",
+    "population": 2300000
+  },
+  {
+    "name": "Phoenix",
+    "country_code": "US",
+    "state_code": "AZ",
+    "admin1": "AZ",
+    "population": 1600000
+  },
+  {
+    "name": "Philadelphia",
+    "country_code": "US",
+    "state_code": "PA",
+    "admin1": "PA",
+    "population": 1550000
+  },
+  {
+    "name": "San Antonio",
+    "country_code": "US",
+    "state_code": "TX",
+    "admin1": "TX",
+    "population": 1500000
+  },
+  {
+    "name": "San Diego",
+    "country_code": "US",
+    "state_code": "CA",
+    "admin1": "CA",
+    "population": 1400000
+  },
+  {
+    "name": "Dallas",
+    "country_code": "US",
+    "state_code": "TX",
+    "admin1": "TX",
+    "population": 1300000
+  },
+  {
+    "name": "San Jose",
+    "country_code": "US",
+    "state_code": "CA",
+    "admin1": "CA",
+    "population": 1000000
+  },
+  {
+    "name": "Austin",
+    "country_code": "US",
+    "state_code": "TX",
+    "admin1": "TX",
+    "population": 980000
+  },
+  {
+    "name": "Jacksonville",
+    "country_code": "US",
+    "state_code": "FL",
+    "admin1": "FL",
+    "population": 950000
+  },
+  {
+    "name": "Fort Worth",
+    "country_code": "US",
+    "state_code": "TX",
+    "admin1": "TX",
+    "population": 950000
+  },
+  {
+    "name": "Columbus",
+    "country_code": "US",
+    "state_code": "OH",
+    "admin1": "OH",
+    "population": 900000
+  },
+  {
+    "name": "Indianapolis",
+    "country_code": "US",
+    "state_code": "IN",
+    "admin1": "IN",
+    "population": 880000
+  },
+  {
+    "name": "Charlotte",
+    "country_code": "US",
+    "state_code": "NC",
+    "admin1": "NC",
+    "population": 870000
+  },
+  {
+    "name": "Seattle",
+    "country_code": "US",
+    "state_code": "WA",
+    "admin1": "WA",
+    "population": 750000
+  },
+  {
+    "name": "Denver",
+    "country_code": "US",
+    "state_code": "CO",
+    "admin1": "CO",
+    "population": 720000
+  },
+  {
+    "name": "Boston",
+    "country_code": "US",
+    "state_code": "MA",
+    "admin1": "MA",
+    "population": 650000
+  },
+  {
+    "name": "Portland",
+    "country_code": "US",
+    "state_code": "OR",
+    "admin1": "OR",
+    "population": 640000
+  },
+  {
+    "name": "Miami",
+    "country_code": "US",
+    "state_code": "FL",
+    "admin1": "FL",
+    "population": 440000
+  },
+  {
+    "name": "Paris",
+    "country_code": "FR",
+    "state_code": "",
+    "admin1": "",
+    "population": 2148000
+  },
+  {
+    "name": "Berlin",
+    "country_code": "DE",
+    "state_code": "",
+    "admin1": "",
+    "population": 3769000
+  },
+  {
+    "name": "Madrid",
+    "country_code": "ES",
+    "state_code": "",
+    "admin1": "",
+    "population": 3266000
+  },
+  {
+    "name": "Rome",
+    "country_code": "IT",
+    "state_code": "",
+    "admin1": "",
+    "population": 2872800
+  },
+  {
+    "name": "Barcelona",
+    "country_code": "ES",
+    "state_code": "",
+    "admin1": "",
+    "population": 1620343
+  },
+  {
+    "name": "Vienna",
+    "country_code": "AT",
+    "state_code": "",
+    "admin1": "",
+    "population": 1911728
+  },
+  {
+    "name": "Amsterdam",
+    "country_code": "NL",
+    "state_code": "",
+    "admin1": "",
+    "population": 872757
+  },
+  {
+    "name": "Brussels",
+    "country_code": "BE",
+    "state_code": "",
+    "admin1": "",
+    "population": 1850000
+  },
+  {
+    "name": "Warsaw",
+    "country_code": "PL",
+    "state_code": "",
+    "admin1": "",
+    "population": 1793579
+  },
+  {
+    "name": "Lisbon",
+    "country_code": "PT",
+    "state_code": "",
+    "admin1": "",
+    "population": 505526
+  },
+  {
+    "name": "Prague",
+    "country_code": "CZ",
+    "state_code": "",
+    "admin1": "",
+    "population": 1309000
+  },
+  {
+    "name": "Budapest",
+    "country_code": "HU",
+    "state_code": "",
+    "admin1": "",
+    "population": 1752286
+  },
+  {
+    "name": "Bucharest",
+    "country_code": "RO",
+    "state_code": "",
+    "admin1": "",
+    "population": 1883425
+  },
+  {
+    "name": "Sofia",
+    "country_code": "BG",
+    "state_code": "",
+    "admin1": "",
+    "population": 1238438
+  },
+  {
+    "name": "Athens",
+    "country_code": "GR",
+    "state_code": "",
+    "admin1": "",
+    "population": 664046
+  },
+  {
+    "name": "Copenhagen",
+    "country_code": "DK",
+    "state_code": "",
+    "admin1": "",
+    "population": 794128
+  },
+  {
+    "name": "Stockholm",
+    "country_code": "SE",
+    "state_code": "",
+    "admin1": "",
+    "population": 975904
+  },
+  {
+    "name": "Helsinki",
+    "country_code": "FI",
+    "state_code": "",
+    "admin1": "",
+    "population": 658864
+  },
+  {
+    "name": "Dublin",
+    "country_code": "IE",
+    "state_code": "",
+    "admin1": "",
+    "population": 554554
+  },
+  {
+    "name": "Luxembourg",
+    "country_code": "LU",
+    "state_code": "",
+    "admin1": "",
+    "population": 132780
+  },
+  {
+    "name": "Ljubljana",
+    "country_code": "SI",
+    "state_code": "",
+    "admin1": "",
+    "population": 293218
+  },
+  {
+    "name": "Zagreb",
+    "country_code": "HR",
+    "state_code": "",
+    "admin1": "",
+    "population": 767131
+  },
+  {
+    "name": "Bratislava",
+    "country_code": "SK",
+    "state_code": "",
+    "admin1": "",
+    "population": 437725
+  },
+  {
+    "name": "Nicosia",
+    "country_code": "CY",
+    "state_code": "",
+    "admin1": "",
+    "population": 200452
+  },
+  {
+    "name": "Valletta",
+    "country_code": "MT",
+    "state_code": "",
+    "admin1": "",
+    "population": 6444
+  },
+  {
+    "name": "Tallinn",
+    "country_code": "EE",
+    "state_code": "",
+    "admin1": "",
+    "population": 438341
+  },
+  {
+    "name": "Riga",
+    "country_code": "LV",
+    "state_code": "",
+    "admin1": "",
+    "population": 614618
+  },
+  {
+    "name": "Vilnius",
+    "country_code": "LT",
+    "state_code": "",
+    "admin1": "",
+    "population": 544386
+  }
+]

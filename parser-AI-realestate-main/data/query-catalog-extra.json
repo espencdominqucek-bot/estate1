@@ -1,0 +1,42 @@
+{
+  "categories": {
+    "rent_rooms": ["apartments for rent", "rooms for rent", "housing"],
+    "buy_sell": ["real estate", "homes for sale", "property"],
+    "expats_diaspora": ["expats", "international community", "housing"],
+    "sublets_coliving": ["sublet", "lease takeover", "roommate", "co-living"],
+    "commercial": ["commercial real estate", "retail space", "warehouse"],
+    "land": ["land for sale", "acreage", "lots for sale"],
+    "investing": ["multifamily", "duplex", "real estate investing"],
+    "short_mid_term": ["short term rentals", "mid term rentals", "furnished rentals", "vacation rentals"],
+    "student_housing": ["Erasmus", "students", "accommodation", "student housing"],
+    "diaspora_uk_ru": ["оренда житла", "здам квартиру", "шукаю кімнату", "недвижимость", "аренда"]
+  },
+  "countries": [
+    {"code":"US","cities":["NYC","St. Louis","Pittsburgh","Cincinnati","Cleveland","Kansas City","Milwaukee","Oklahoma City","Memphis","Louisville","Richmond","New Orleans","Buffalo","Rochester","Tucson","Albuquerque","Boise","Charleston","Savannah","Sarasota","Naples Florida","West Palm Beach","New Jersey","North Carolina","Georgia","Arizona","Colorado","Tennessee","Virginia","Massachusetts","Illinois","Ohio","Michigan","Pennsylvania"],"terms":{"sublets_coliving":["sublet","lease takeover","roommate","co-living"],"commercial":["commercial real estate","retail space","warehouse"],"land":["land for sale","acreage","lots for sale"],"investing":["multifamily","duplex","real estate investing"],"short_mid_term":["travel nurse housing","furnished rentals","mid term rentals","vacation rentals"],"student_housing":["section 8","low income housing","rentals"],"diaspora_uk_ru":["аренда","жилье","недвижимость","комнаты"]}},
+    {"code":"ES","cities":["Costa Brava","Costa Dorada","Costa de la Luz","Granada","Córdoba","Zaragoza","San Sebastián","Girona","Tarragona","Sitges","Denia","Javea","Calpe","Estepona","Nerja","Cádiz","Almería","Lanzarote","Fuerteventura","Menorca"],"terms":{"sublets_coliving":["expats","digital nomads","housing","rentals"],"student_housing":["Erasmus","students","accommodation","student housing"],"commercial":["traspasos","locales comerciales","negocios"],"land":["fincas","terrenos","casas rurales"],"diaspora_uk_ru":["недвижимость","аренда","Испания"]}},
+    {"code":"DE","cities":["Bonn","Münster","Karlsruhe","Mannheim","Heidelberg","Freiburg","Aachen","Kiel","Potsdam","Augsburg","Regensburg","Wiesbaden","Mainz"],"terms":{"sublets_coliving":["Nachmieter","Anmeldung","Wohnungssuche","WG"],"expats_diaspora":["expats","accommodation","housing","apartments"],"investing":["Kapitalanlage","Mehrfamilienhaus","Immobilien Investoren"],"student_housing":["Studenten","Studentenwohnung","WG Zimmer","Wohnungssuche"]}},
+    {"code":"FR","cities":["Provence","Normandie","Bretagne","Rennes","Grenoble","Dijon","Angers","Reims","Toulon","Aix-en-Provence","Annecy","Biarritz","Antibes"],"terms":{"sublets_coliving":["expats","housing","sublet","colocation"],"student_housing":["location meublée","studio","étudiant","colocation"]}},
+    {"code":"IT","cities":["Pisa","Padova","Verona","Genova","Palermo","Catania","Bari","Trieste","Bergamo","Brescia","Tuscany","Puglia","Amalfi","Lake Garda"],"terms":{"sublets_coliving":["expats","Erasmus","accommodation","studenti"],"student_housing":["affitto","studenti","camere","alloggi studenti"]}},
+    {"code":"PL","cities":["Bydgoszcz","Białystok","Rzeszów","Toruń","Kielce","Olsztyn","Gdynia","Sopot","Opole","Zielona Góra"],"terms":{"sublets_coliving":["kawalerki","stancje","współlokator","wynajem"],"commercial":["lokale użytkowe","biura","magazyny"],"land":["działki","domy","inwestycje"],"diaspora_uk_ru":["оренда житла","здам квартиру","шукаю кімнату","аренда"]}},
+    {"code":"PT","cities":["Coimbra","Braga","Aveiro","Setúbal","Ericeira","Lagos Portugal"],"terms":{"sublets_coliving":["expats","digital nomads","rentals","housing"]}},
+    {"code":"NL","cities":["Maastricht","Leiden","Delft","Nijmegen","Haarlem","Breda"],"terms":{"sublets_coliving":["expats","housing","sublet","kamer"],"diaspora_uk_ru":["недвижимость","аренда","Нидерланды"]}},
+    {"code":"BE","cities":["Brugge","Hasselt","Namur"],"terms":{"sublets_coliving":["expats","accommodation","flatshare","kot"]}},
+    {"code":"AT","cities":["Klagenfurt","St. Pölten"],"terms":{"sublets_coliving":["expats","accommodation","flatshare","WG"]}},
+    {"code":"CZ","cities":["Plzeň","Olomouc"],"terms":{"sublets_coliving":["expats","accommodation","flatshare","spolubydlení"]}},
+    {"code":"SK","cities":["Žilina","Prešov"],"terms":{"sublets_coliving":["expats","accommodation","flatshare","prenájom"]}},
+    {"code":"SE","cities":["Uppsala","Lund"],"terms":{"sublets_coliving":["expats","accommodation","flatshare","hyra"]}},
+    {"code":"DK","cities":["Odense","Aalborg"],"terms":{"sublets_coliving":["expats","accommodation","flatshare","værelse"]}},
+    {"code":"FI","cities":["Turku","Oulu"],"terms":{"sublets_coliving":["expats","accommodation","flatshare","vuokra"]}},
+    {"code":"IE","cities":["Waterford","Kilkenny"],"terms":{"sublets_coliving":["expats","accommodation","flatshare","room to rent"]}},
+    {"code":"GR","cities":["Πάτρα","Ηράκλειο","Corfu","Mykonos","Santorini"],"terms":{"sublets_coliving":["expats","accommodation","flatshare","rentals"]}},
+    {"code":"CY","cities":["Ayia Napa"],"terms":{"sublets_coliving":["expats","accommodation","flatshare","rentals"]}},
+    {"code":"RO","cities":["Brașov","Constanța","Sibiu"],"terms":{"sublets_coliving":["expats","accommodation","flatshare","chirie"]}},
+    {"code":"BG","cities":["Пловдив"],"terms":{"sublets_coliving":["expats","accommodation","flatshare","наем"]}},
+    {"code":"HU","cities":["Szeged","Pécs","Győr"],"terms":{"sublets_coliving":["expats","accommodation","flatshare","albérlet"]}},
+    {"code":"HR","cities":["Rijeka","Zadar","Dubrovnik"],"terms":{"sublets_coliving":["expats","accommodation","flatshare","najam"]}},
+    {"code":"LT","cities":["Šiauliai"],"terms":{"sublets_coliving":["expats","accommodation","flatshare","nuoma"]}},
+    {"code":"LV","cities":["Jūrmala","Liepāja"],"terms":{"sublets_coliving":["expats","accommodation","flatshare","īre"]}},
+    {"code":"EE","cities":["Pärnu"],"terms":{"sublets_coliving":["expats","accommodation","flatshare","üür"]}},
+    {"code":"US","cities":[],"terms":{}}
+  ]
+}

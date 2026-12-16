@@ -39,16 +39,20 @@ def yes(question: str, default: bool = False) -> bool:
     return ask(f"{question} (д/н)", "д" if default else "н").lower().startswith(("д", "y"))
 
 
-def run(args: list[str]) -> None:
+def run(args: list[str]) -> bool:
     """Запустить команду проекта; ошибки показываем по-человечески."""
     sys.argv = ["realestate"] + args
     try:
         cli.main()
+        return True
     except SystemExit as stop:
         if stop.code not in (0, None):
             print("\n⚠ Не получилось — прочитайте сообщение выше и попробуйте ещё раз.")
+            return False
+        return True
     except Exception as error:  # noqa: BLE001
         print(f"\n⚠ Ошибка: {error}")
+        return False
 
 
 def where() -> list[str]:
@@ -87,6 +91,30 @@ def find_google(cfg: dict) -> None:
     run(args)
 
 
+def find_maps() -> None:
+    print("\nПоиск запускается локально в Chromium, не на сайте Vercel.")
+    print("Нужны Playwright + Chromium; Google может запретить автоматический сбор.")
+    if not yes("Продолжить, соблюдая ограничения и останавливаясь при CAPTCHA?", False):
+        return
+    country = ask("Код страны из загруженного OSM-дампа", "ME").upper()
+    min_population = ask("Минимальное население города", "1000")
+    max_cities = ask("Сколько городов проверять максимум", "10")
+    max_per_city = ask("Карточек Google Maps на город максимум", "20")
+    args = [
+        "realtors", "--maps", "--accept-maps-tos-risk",
+        "--postgis-service", "geofabrik", "--country", country,
+        "--min-population", min_population, "--max-cities", max_cities,
+        "--max-queries", max_cities, "--max-per-city", max_per_city,
+        "--enrich", "--db", DB, "--new-only",
+        "--out", str(OUT / "агентства_google_maps.xlsx"),
+    ]
+    success = run(args)
+    if success:
+        print(f"\nГотово. Результат: {OUT / 'агентства_google_maps.xlsx'}")
+    else:
+        print("\nПоиск не завершился. Проверьте сообщение выше и наличие Playwright, Chromium и базы PostGIS.")
+
+
 def make_message_file(path: Path) -> bool:
     if path.exists():
         return True
@@ -116,11 +144,12 @@ def main() -> None:
     actions = {
         "1": ("Найти агентства (бесплатно, OpenStreetMap)", find_free),
         "2": ("Найти агентства через Google (нужен ключ, платно)", lambda: find_google(cfg)),
-        "3": ("Проверить, что сайты агентств живы", lambda: run(["check-sites", "--db", DB])),
-        "4": ("Сохранить всё найденное в Excel", lambda: run(["export-db", "--db", DB, "--alive-only", "--out", str(OUT / "все_агентства.xlsx")])),
-        "5": ("Подготовить сообщения в WhatsApp (вручную)", lambda: prepare_messages(cfg)),
-        "6": ("Этому номеру больше не писать", lambda: run(["outreach", "--optout", str(OUT / "не_писать.txt"), "--add-optout", ask("Номер")])),
-        "7": ("Я отправил сообщения — запомнить", lambda: run(["outreach", "--pending", str(OUT / "в_ожидании.txt"), "--history", str(OUT / "история.txt"), "--confirm-sent"])),
+        "3": ("Искать через Google Maps (Playwright, локально)", find_maps),
+        "4": ("Проверить, что сайты агентств живы", lambda: run(["check-sites", "--db", DB])),
+        "5": ("Сохранить всё найденное в Excel", lambda: run(["export-db", "--db", DB, "--alive-only", "--out", str(OUT / "все_агентства.xlsx")])),
+        "6": ("Подготовить сообщения в WhatsApp (вручную)", lambda: prepare_messages(cfg)),
+        "7": ("Этому номеру больше не писать", lambda: run(["outreach", "--optout", str(OUT / "не_писать.txt"), "--add-optout", ask("Номер")])),
+        "8": ("Я отправил сообщения — запомнить", lambda: run(["outreach", "--pending", str(OUT / "в_ожидании.txt"), "--history", str(OUT / "история.txt"), "--confirm-sent"])),
     }
     while True:
         print("\n=== Агентства недвижимости ===")

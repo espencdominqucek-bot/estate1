@@ -138,12 +138,15 @@ def test_mobile_filter_and_db(tmp_path):
 
 def test_international_phones():
     from realestate_agent.realtors import find_phones, normalize_any, normalize_phone
+    from realestate_agent.countries import EU_CODES, resolve_countries
     assert normalize_phone("+49 (0) 30 1234 5678", "DE") == "+493012345678"
     assert normalize_phone("+33 1 42 68 53 00", "DE") is None  # чужой код страны
     assert normalize_phone("(212) 555-0147", "US") == "+12125550147"
     assert normalize_phone("+1 800 555 0199", "US") is None  # toll-free
     assert normalize_any("+49 30 12345678") == "+493012345678" and normalize_any("961 23 45 67") == "+34961234567"
     assert find_phones("Tel +49 30 12345678", "DE") == ["+493012345678"]
+    assert normalize_phone("+382 67 123 456", "ME") == "+38267123456"
+    assert resolve_countries("ME") == ["ME"] and "ME" not in EU_CODES
 
 
 def test_osm_cities_and_places_country():

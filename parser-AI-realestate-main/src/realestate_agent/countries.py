@@ -1,4 +1,4 @@
-"""Справочник стран ЕС и США: код, телефонный код, язык и поисковый термин «агентство недвижимости»."""
+"""Справочник стран ЕС, Черногории и США: телефонные коды и поисковые термины."""
 from __future__ import annotations
 
 # code: (название, телефонный код, язык, поисковый запрос)
@@ -22,6 +22,7 @@ COUNTRIES: dict[str, tuple[str, str, str, str]] = {
     "LT": ("Lithuania", "370", "lt", "nekilnojamojo turto agentūra"),
     "LU": ("Luxembourg", "352", "fr", "agence immobilière"),
     "MT": ("Malta", "356", "en", "real estate agent"),
+    "ME": ("Montenegro", "382", "sr", "agencija za nekretnine"),
     "NL": ("Netherlands", "31", "nl", "makelaar"),
     "PL": ("Poland", "48", "pl", "biuro nieruchomości"),
     "PT": ("Portugal", "351", "pt", "imobiliária"),
@@ -32,7 +33,7 @@ COUNTRIES: dict[str, tuple[str, str, str, str]] = {
     "SE": ("Sweden", "46", "sv", "fastighetsmäklare"),
     "US": ("United States", "1", "en", "real estate agent"),
 }
-EU_CODES = tuple(c for c in COUNTRIES if c != "US")
+EU_CODES = tuple(c for c in COUNTRIES if c not in {"US", "ME"})
 
 
 def resolve_countries(spec: str) -> list[str]:

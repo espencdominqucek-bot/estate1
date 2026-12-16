@@ -181,6 +181,8 @@ def test_maps_build_contact():
     c = build_contact("Finca X", ["phone:tel:961234567"], "C/ Colón 2, 46004 València", "https://x.example", "u", "valencia")
     assert c.postcode == "46004" and c.region_match
     assert build_contact("Sin tel", [], "", "", "u", "valencia") is None
+    website_only = build_contact("Estate with website", [], "Podgorica", "https://estate.example", "u", "spain", "ME")
+    assert website_only and not website_only.phones and website_only.website == "https://estate.example"
     us = build_contact("Realty", ["phone:tel:+12125550147"], "NYC", "", "u", "spain", "US")
     assert us.phones == ["+12125550147"] and us.country == "US"
     assert phone_from_item_id("phone:tel:+49301234567", "DE") == "+49301234567"

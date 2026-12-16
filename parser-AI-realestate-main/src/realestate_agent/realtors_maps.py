@@ -32,7 +32,7 @@ def phone_from_item_id(item_id: str, country: str = "ES") -> str | None:
 def build_contact(name: str, phone_ids: list[str], address: str, website: str, url: str,
                   region: str, country: str = "ES") -> RealtorContact | None:
     phones = [p for p in (phone_from_item_id(i, country) for i in phone_ids) if p]
-    if not name or not phones:
+    if not name or not (phones or website):
         return None
     match = _POSTCODE_RE.search(address)
     postcode = match.group(1) if match else ""
@@ -89,6 +89,7 @@ def _run(queries: list[Query], region: str, max_per_city: int, headless: bool,
     errors: list[str] = []
     found: list[RealtorContact] = []
     seen: set[str] = set()
+    seen_places: set[str] = set()
     national_warned = False
     with sync_playwright() as pw:
         browser = pw.chromium.launch(headless=headless)
@@ -125,6 +126,10 @@ def _run(queries: list[Query], region: str, max_per_city: int, headless: bool,
                         (address.first.get_attribute("aria-label") or "").replace("Dirección:", "") if address.count() else "",
                         (website.first.get_attribute("href") or "") if website.count() else "",
                         link, region, country)
+                    if contact and link in seen_places:
+                        continue
+                    if contact:
+                        seen_places.add(link)
                     if not contact and phone_ids and country not in {"ES", "US"} and not national_warned:
                         national_warned = True
                         errors.append(f"{country}: номера в национальном формате не разобраны — установите phonenumbers")
@@ -138,6 +143,8 @@ def _run(queries: list[Query], region: str, max_per_city: int, headless: bool,
                 if fresh:
                     seen.update(fresh)
                     contact.phones = fresh
+                    found.append(contact)
+                elif not contact.phones and contact.website:
                     found.append(contact)
             if blocked:
                 errors.append("Google запросил капчу/ограничил трафик — остановлено.")

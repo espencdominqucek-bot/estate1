@@ -127,8 +127,8 @@ def main() -> None:
         print(f"{'[dry-run] ' if args.dry_run else ''}Готово: {len(items)} ссылок -> {args.out}. Пропущено: opt-out {skipped['optout']}, "
               f"уже были {skipped['history']}, городские {skipped['landline']}, США {skipped['us']}")
     elif args.command == "realtors":
-        if args.postgis_service and not (args.discover or args.google):
-            parser.error("--postgis-service требует --discover или --google")
+        if args.postgis_service and not (args.discover or args.google or args.maps):
+            parser.error("--postgis-service требует --discover, --google или --maps")
         urls = list(args.urls)
         if args.urls_file:
             urls += [ln.strip() for ln in args.urls_file.read_text(encoding="utf-8").splitlines()
@@ -214,7 +214,14 @@ def main() -> None:
                 for index, code in enumerate(countries):
                     if index:
                         time.sleep(2)
-                    cities, city_errors = osm_cities(code, args.min_population, args.max_cities)
+                    if args.postgis_service:
+                        try:
+                            cities, city_errors = postgis_cities(
+                                args.postgis_service, code, args.min_population, args.max_cities)
+                        except (RuntimeError, ValueError) as exc:
+                            parser.error(str(exc))
+                    else:
+                        cities, city_errors = osm_cities(code, args.min_population, args.max_cities)
                     m_errors += city_errors
                     per_country[code] = cities
                 all_cities = interleave(per_country)[: args.max_queries]
@@ -225,6 +232,11 @@ def main() -> None:
                 m_errors += run_errors
             else:
                 found, m_errors = scrape_maps(args.region, None, args.max_per_city, not args.show_browser)
+            if args.enrich:
+                found, site_errors = enrich_website_contacts(found, args.delay)
+                m_errors += site_errors
+            else:
+                found = [contact for contact in found if contact.phones]
             seen = {p for c in contacts for p in c.phones}
             for c in found:
                 c.phones = [p for p in c.phones if p not in seen]
